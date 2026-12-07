@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "approvals": [
+    {
+      "gate": "requirements",
+      "storyId": "SCRUM-12",
+      "artifacts": [
+        {
+          "path": "docs/requirements.md",
+          "sha256": "85729ee7c605efa875ace6d4f3c5241af31e82ab1f44b03f3a4efbbdb1a704ed"
+        }
+      ],
+      "approver": "VandnaShukla",
+      "timestamp": "2026-12-04T09:38:30.787Z"
+    },
+    {
+      "gate": "architecture",
+      "storyId": "SCRUM-12",
+      "artifacts": [
+        {
+          "path": "docs/architecture.md",
+          "sha256": "dca628cf30718dfea680a7d5f5f3938015ec34098f1844839460992242d72b8c"
+        },
+        {
+          "path": "docs/design-review.md",
+          "sha256": "e4309481ecbcb07a0d2caba94c7c0353a8bc84190215de0c3ebb1bfff823e778"
+        }
+      ],
+      "approver": "VandnaShukla",
+      "timestamp": "2026-12-04T09:44:37.913Z"
+    },
+    {
+      "gate": "plan",
+      "storyId": "SCRUM-12",
+      "artifacts": [
+        {
+          "path": "docs/impl-plan.md",
+          "sha256": "81eef96f2d073308ad1da3cc4ba629422c76000c12bed8547b5a520bc1df40ea"
+        }
+      ],
+      "approver": "VandnaShukla",
+      "timestamp": "2026-12-04T09:46:56.918Z"
+    },
+    {
+      "gate": "doc-changes",
+      "storyId": "SCRUM-12",
+      "artifacts": [
+        {
+          "path": "docs/traceability-matrix.md",
+          "sha256": "a1ea1e39bafd317659a45a73857c7238e38c9e40c580057302ac9d988033e10f"
+        }
+      ],
+      "approver": "VandnaShukla",
+      "timestamp": "2026-12-07T07:18:40.577Z"
+    },
+    {
+      "gate": "pr",
+      "storyId": "SCRUM-12",
+      "artifacts": [
+        {
+          "path": "docs/pr-description.md",
+          "sha256": "1098897a95613576f1cab849e94bc005a19403ba6cf38a10268fd91f91e11f63"
+        },
+        {
+          "path": "docs/verification-report.md",
+          "sha256": "69de99bbc80b5960a48e9f9ffd26fd2cd0570065c3d618790a91c3f5922a01cb"
+        }
+      ],
+      "approver": "VandnaShukla",
+      "timestamp": "2026-12-07T07:21:49.234Z"
+    }
+  ]
+}
