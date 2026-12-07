@@ -15,6 +15,7 @@ Optional: copy `.env.example` to `.env` (git-ignored). Demo mode (`STORY_SOURCE=
 ```
 npm run cli -- stories list
 npm run cli -- stories show DEMO-101
+npm run cli -- stories show DEMO-101 --json   # one JSON document on stdout, for scripts (flag goes after the ID; `show` only, `stories list` ignores it)
 npm run cli -- workflow start DEMO-101     # writes .sdlc/inputs/DEMO-101.md for the Requirements Analyst
 npm run cli -- workflow status
 npm run cli -- workflow approve requirements   # human only, interactive terminal

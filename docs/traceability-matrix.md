@@ -20,6 +20,18 @@ Story: DEMO-101 "Import and Analyze User Stories" (epic DEMO-EPIC-001). PR: not 
 | REQ-N-004 | Jira isolated | factory + interface | T05 | `jiraStorySource.ts`, `factory.ts` | `stories.test.ts` |
 | REQ-N-005 | automated tests | Vitest | all | `tests/unit/*` | `npm test` (see `docs/verification-report.md`) |
 
+Story SCRUM-12 "Add --json output to the stories show command" (epic SCRUM-5):
+
+| Req | Story AC | Component | Task | Code | Test |
+|---|---|---|---|---|---|
+| REQ-F-010 | AC1 optional `--json` flag | `cli.ts` `stories show` | S12-T02, S12-T03 | `src/cli.ts` | `tests/unit/cli.test.ts` (argument validation, JSON output) |
+| REQ-F-011 | AC2 one valid JSON document, nothing else on stdout | `cli.ts` JSON branch | S12-T03 | `src/cli.ts` | `cli.test.ts` (`out.length === 1`, `JSON.parse`) |
+| REQ-F-012 | AC3 default output unchanged | `formatStory` path | S12-T01, S12-T03 | `src/cli.ts` | `cli.test.ts` (golden baseline captured before the change) |
+| REQ-F-013 | AC4 errors on stderr, same exit codes | `unwrap` / `fail` path | S12-T04 | `src/cli.ts` | `cli.test.ts` (Not Found, invalid ID, config failure, parity with default output) |
+| REQ-F-014 | AC5 id, title, description, acceptanceCriteria, source, metadata | full `Story` serialization | S12-T03 | `src/cli.ts`, `src/integrations/types.ts` | `cli.test.ts` (`toMatchObject` on all six fields) |
+| REQ-N-006 | secrets never in JSON output | per-value `redact()` replacer | S12-T03, S12-T04 | `src/cli.ts`, `src/configuration/redact.ts` | `cli.test.ts` (quote, backslash, newline, leading `n`, arrays, nested metadata) |
+| REQ-N-007 | automated tests for happy, default and error paths | Vitest | S12-T01..T04 | `tests/unit/cli.test.ts` | `npm test` (19 tests in `cli.test.ts`) |
+
 ## Agentic workflow controls (capstone focus)
 
 | Control | Mechanism | Where | Test |

@@ -30,6 +30,33 @@ All results below are from real runs on Windows, Node v22.18.0, npm 10.9.11 (202
 ## Remaining risk
 Hook is a guardrail, not a security boundary. Jira path unverified live. Semantic accuracy of documentation is a human judgment.
 
-## Final review (PR Publisher end-to-end test, SCRUM-11)
-Typecheck, lint, 135 tests, build, `npm audit` (0 high), `workflow verify` and `docs check` passed on 2026-11-26. The SCRUM-11 pipeline stages were not run (gates need a human terminal). The verdict below was recorded on the human's explicit approval ("approved") to test the PR Publisher publish path, not by the QA agent.
+## SCRUM-12 verification (`stories show <ID> --json`)
+
+All results are from real runs on Windows, Node v22.18.0, with `STORY_SOURCE=demo` for CLI runs (the shell's `.env` sets `STORY_SOURCE=jira`). Code review: `docs/code-review.md` (no Critical or High findings).
+
+| # | Check | Purpose | Command | Result | Evidence |
+|---|---|---|---|---|---|
+| S12-V1 | Type check | strict TypeScript | `npm run typecheck` | PASS | exit 0, no errors |
+| S12-V2 | Lint | style/bug rules | `npm run lint` | PASS | exit 0, no output |
+| S12-V3 | Unit + integration tests | REQ-F-010..014, REQ-N-006, REQ-N-007 | `npm test` | PASS | `Test Files 7 passed (7)`, `Tests 154 passed (154)` (19 in the new `tests/unit/cli.test.ts`) |
+| S12-V4 | Build | compiles | `npm run build` | PASS | exit 0 |
+| S12-V5 | Dependency audit | known vulnerable packages | `npm audit` | PASS | first run: `2 vulnerabilities (1 low, 1 critical)` in dev-only transitive packages (`cross-spawn` 7.0.0-7.1.0 via ESLint, `minimatch` 11.0.6-11.0.9 via typescript-eslint). With human approval, `npm audit fix` changed only `package-lock.json` (`cross-spawn` 7.0.6 to 7.1.2, `minimatch` 11.0.9 to 11.0.10); re-run: `found 0 vulnerabilities`; typecheck, lint, tests and build re-run and pass |
+| S12-V6 | JSON output | REQ-F-010, 011, 014 | `npx tsx src/cli.ts stories show DEMO-101 --json` | PASS | exit 0, stderr 0 bytes, `JSON.parse` succeeds, contains `id, title, description, acceptanceCriteria, source, metadata` |
+| S12-V7 | Default output unchanged | REQ-F-012 | `npx tsx src/cli.ts stories show DEMO-101` | PASS | human-readable lines as before; golden test passes in `cli.test.ts` |
+| S12-V8 | Not Found with `--json` | REQ-F-013 | `npx tsx src/cli.ts stories show DEMO-999 --json` | PASS | exit 1, stdout 0 bytes, stderr `Error [NOT_FOUND]: Story DEMO-999 was not found.` |
+| S12-V9 | Config failure with `--json` | REQ-F-013 | `STORY_SOURCE=jira` with no credentials, `stories show DEMO-101 --json` | PASS | exit 3, stdout 0 bytes, stderr `Error [CONFIG]: Jira mode requires: ...` |
+| S12-V10 | Bad argument order | DR-S12-001 | `npx tsx src/cli.ts stories show --json DEMO-101` | PASS | exit 2, stdout 0 bytes, `--json takes no value; put it after the story ID.` |
+| S12-V11 | Redaction | REQ-N-006, DR-S12-002 | `npm test` (`cli.test.ts`) | PASS | secrets with a quote, a backslash, a newline and a leading `n`, and secrets in `acceptanceCriteria`, `dependencies` and nested `metadata`, are masked and the JSON stays valid |
+| S12-V12 | Approval ledger | gates match approved artifacts | `npm run cli -- workflow verify` | PASS | `OK requirements`, `OK architecture`, `OK plan` |
+| S12-V13 | Traceability | every REQ traced | `npm run cli -- docs check` | PASS | first run before doc-sync: `Requirements: 21 \| traced: 14 \| missing: 7` (REQ-F-010..014, REQ-N-006, REQ-N-007). After the doc-sync stage added the matrix rows: `Requirements: 21 \| traced: 21 \| missing: 0` |
+| S12-V14 | Live Jira `--json` (not mandatory) | Jira path with `--json` | n/a | BLOCKED (not run) | `--json` runs after `source.get`, so it is source-independent; the Jira path itself was verified live earlier (V13 above). Not re-run for SCRUM-12 |
+
+## Requirement coverage (SCRUM-12)
+REQ-F-010 -> V6, V10 and `cli.test.ts` · REQ-F-011 -> V6 · REQ-F-012 -> V7 · REQ-F-013 -> V8, V9 · REQ-F-014 -> V6 · REQ-N-006 -> V11 · REQ-N-007 -> V3 (19 tests).
+
+## Remaining risk (SCRUM-12)
+Object keys in `--json` output are not redacted (accepted limit, `metadata` keys from Jira custom fields could be unusual). `docs/architecture.md` coverage rows for REQ-F-011 and REQ-N-006 still say `say()` (CR-S12-004, deferred to avoid invalidating the approved gate). `stories list --json` is ignored, not rejected. Hook is a guardrail, not a security boundary.
+
+## Final review (SCRUM-12)
+Final re-run after doc-sync: typecheck exit 0, lint exit 0, 154 of 154 tests passed, build exit 0, `npm audit` 0 vulnerabilities, `docs check` 21 of 21 traced, `workflow verify` OK for requirements, architecture and plan. All mandatory checks pass. S12-V14 is not mandatory: `--json` runs after `source.get`, so it does not depend on the source, and the Jira path was verified live earlier. A human reviews and merges.
 Final verdict: APPROVED

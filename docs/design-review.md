@@ -27,3 +27,21 @@
 ## Added by the review (new env var / scope)
 - `JIRA_ACCEPTANCE_CRITERIA_FIELD` (optional; Jira mode only) added to `.env.example` and `docs/project-config.md`.
 - `docs/approvals.json` (committed ledger) and `docs/sync/proposals/` added to the file layout.
+
+---
+
+# Addendum — SCRUM-12 design review (`stories show <ID> --json`)
+
+**Reviewed artifact:** `docs/architecture.md`, SCRUM-12 addendum (S12.1-S12.7)
+**Reviewer:** Design Reviewer role, executed by an independent review agent that read `src/cli.ts`, `src/configuration/redact.ts`, `src/integrations/*` and the existing tests. Resolutions are the Architect's and pending human approval of gate `architecture`.
+
+| ID | Severity | Description | Impact | Recommendation | Resolution status |
+|---|---|---|---|---|---|
+| DR-S12-001 | Medium | The order of the `--json <value>` usage check was unspecified; the existing missing-ID check runs first. | `show --json DEMO-101` would report "requires a story ID" instead of the promised message, or could reach the source before failing. | Check the flag first, before the ID check and `getSource()`; always exit 2 with empty stdout; test all bad argv forms. | **Resolved (S12.1 flowchart, S12.2, S12.3, S12.6a):** the check runs first; tests cover `--json DEMO-101`, `DEMO-101 --json x` and `--json`. |
+| DR-S12-002 | Medium | `redact()` was to run on the serialized JSON string. Exact-substring masking misses secrets containing quotes, backslashes or newlines once escaped, and can corrupt the JSON if a secret matches text after an escape backslash. | A secret could leak (REQ-N-006) or the output could become invalid JSON (REQ-F-011). | Redact string values before serializing; test secrets containing a quote and starting with `n`. | **Resolved (S12.2, S12.3, S12.6a):** per-value redaction replacer and a single `deps.out` call instead of `say()`. **Accepted limit:** object keys are not redacted (fixed field names; `metadata` keys are not treated as secret-bearing). |
+| DR-S12-003 | Medium | REQ-N-007 relies on CLI tests, but no existing test calls `runCli` and no harness was specified. | Tests could read `process.env` or hit the network. | Specify a harness: temp cwd with a demo fixture, minimal env, captured `out`/`err`. | **Resolved (S12.6a):** harness and new `tests/unit/cli.test.ts` specified. |
+| DR-S12-004 | Medium | The test plan lacked a golden baseline for REQ-F-012, the exit-3 path, INVALID_ID, a missing ID, and a single-entry check. | Regressions in default output or error codes would go unnoticed. | Add those cases. | **Resolved (S12.6a):** the table covers each case with explicit assertions. |
+| DR-S12-005 | Low | `README.md` and `architecture.md` §5 document `stories show` but were not in the component list. | Documentation drift. | Update those two; leave the demo guide and the skill on the non-JSON form. | **Resolved (S12.2):** both are listed for update at Step 8a. The demo guide and `analyze-user-story` skill keep the non-JSON form. |
+
+## Summary (SCRUM-12)
+5 findings: 4 Medium, 1 Low, all resolved in the architecture addendum; one limit accepted (keys are not redacted). The reviewer found no defect in `JSON.stringify(Story)` safety, stdout exclusivity, or `--json`-last parsing. Every in-scope requirement is mapped to a component.

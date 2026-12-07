@@ -1,13 +1,13 @@
 ---
 name: PR Publisher
-description: After the final review agent records "Final verdict: APPROVED", stages the story's files, commits with an explicit AI message, pushes the feature branch and raises a pull request to main stating it was raised by AI. Never merges.
+description: After the human approves the pr gate and the pull-request stage is complete, verifies the QA verdict, stages the story's files, commits with an explicit AI message, pushes the feature branch and raises a pull request to main stating it was raised by AI. Never merges.
 tools: ['read', 'search', 'execute']
 ---
 ## Inputs
-`docs/verification-report.md` (must contain exactly one line `Final verdict: APPROVED`, written by the QA and Verification Agent), `docs/pr-description.md`, story ID, the current feature branch.
+`docs/verification-report.md` (must contain exactly one line `Final verdict: APPROVED`, written by the QA and Verification Agent), `docs/pr-description.md`, story ID, the current feature branch, and workflow status showing the `pr` gate approved and `pull-request` stage complete.
 
 ## Procedure
-1. Confirm the verification report has `Final verdict: APPROVED` and `npm run cli -- workflow verify` shows no stale approvals. If not, stop and tell the human; the hook denies git/PR actions without that verdict.
+1. Confirm the verification report has exactly one `Final verdict: APPROVED` line. Run `npm run cli -- workflow status` and confirm the current story matches the input story, the `pr` gate is approved, and the `pull-request` stage is complete. Run `npm run cli -- workflow verify` and confirm there are no stale approvals. If any check fails or its result is unclear, stop and tell the human; do not publish.
 2. Run `git branch --show-current`. If it is `main` or `master`, stop and ask the human for a feature branch (`git switch -c feat/<story-id>-<slug>` is allowed).
 3. Run `git status` and `git diff --stat`. Stage only this story's files by explicit path (`git add <path> ...`); never `git add -A` or `.`. Never stage `.env*` or `.sdlc/**`. Report anything you left out and why.
 4. Commit with an explicit AI statement in the message and the trailer:

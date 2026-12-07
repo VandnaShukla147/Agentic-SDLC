@@ -158,3 +158,95 @@ Jira Cloud REST v3 (`/rest/api/3/issue/{key}`, search with `nextPageToken` pagin
 2. `.sdlc/` runtime state dir is git-ignored.
 3. Doc-sync mapping is declarative (`docs/doc-map.json`) rather than inferred by NLP.
 4. Hooks + CI are in scope as guardrails (brief section 9.5, 13).
+
+---
+
+# Addendum — SCRUM-12 `stories show <ID> --json`
+
+**Status:** DRAFT, awaiting design review and human approval of gate `architecture`
+**Based on:** approved `docs/requirements.md` addendum (REQ-F-010..014, REQ-N-006, REQ-N-007; Q7-Q9 proposed defaults accepted at Gate 1)
+
+## S12.1 Scope and approach
+
+A single-component change in `src/cli.ts`, case `'stories show'`. No new files, modules, interfaces or dependencies. The story source, validation, config and redaction components are reused unchanged.
+
+```mermaid
+flowchart LR
+  ARGS[argv] --> PA[parseArgs]
+  PA --> SS{stories show}
+  SS --> V{"flags.json is a string?"}
+  V -- yes --> USE[usage error: stderr, exit 2, stdout empty]
+  V -- no --> ID{ID present?}
+  ID -- no --> USE
+  ID -- yes --> GS[getSource + source.get id]
+  GS -- error --> FAIL[fail: stderr + exit code 1 or 3, stdout empty]
+  GS -- ok --> J{flags.json === true?}
+  J -- no --> FMT[formatStory lines -> say, unchanged]
+  J -- yes --> SER["JSON.stringify with per-string redact replacer -> deps.out once"]
+```
+
+## S12.2 Component changes
+
+| Component | Change | Responsibility |
+|---|---|---|
+| `cli.ts` `USAGE` | `stories list \| show <ID> [--json]` | Document the flag |
+| `cli.ts` case `stories show` | (1) first, before the existing missing-ID check and before `getSource()`, reject `typeof parsed.flags.json === 'string'` with a usage error (exit 2); (2) after a successful `source.get`, branch on `parsed.flags.json === true` | Argument validation happens before any source access; the branch only chooses output format, lookup, validation and errors are untouched |
+| `cli.ts` JSON branch | serialize with a replacer that applies `redact(value, deps.env)` to every string value, then write the result with a single `deps.out(...)` call (not `say()`) | Redaction runs on values before JSON escaping, so secrets containing quotes, backslashes or newlines are still masked and the document stays valid JSON (REQ-N-006, REQ-F-011) |
+| `cli.ts` `say()` | unchanged, still used by the human-readable path | Redacts whole lines for the text output only |
+| `README.md`, `docs/architecture.md` §5 | list `stories show <ID> [--json]` | Keep documented commands accurate. `docs/demo-guide.md` and the `analyze-user-story` skill keep the non-JSON form |
+| `formatStory`, `renderHandoff` | none | Human-readable path and `workflow start` handoff stay byte-identical (REQ-F-012) |
+
+## S12.3 Interfaces and data flow
+
+- **Success with `--json`:** write exactly one document to stdout: the full normalized `Story` serialized with `JSON.stringify(story, null, 2)`. Because `Story` has `id, type, title, description, acceptanceCriteria, priority?, dependencies, epicId?, status?, metadata, source`, it is a superset of the six required fields (REQ-F-014, Q7). Optional fields that are `undefined` are omitted by `JSON.stringify`, which is valid JSON.
+- **One document, nothing else:** emit it through a single `deps.out(...)` call so exactly one entry reaches stdout. Redaction is applied to string values before serialization, not to the serialized text: `redact()` does exact-substring replacement, so on escaped JSON it would miss a secret containing a quote, backslash or newline, and could corrupt the document if a secret matched text just after an escape backslash. Object keys are not passed through the replacer; story keys are fixed field names and `metadata` keys are not treated as secret-bearing. This is a documented limit.
+- **Errors with `--json`:** the `unwrap(await source.get(id))` path returns before the format branch, so errors keep going through `fail()` to stderr with the existing format and exit codes (1 NOT_FOUND/INVALID_ID/MISSING_FIELDS, 3 CONFIG/SOURCE_UNAVAILABLE/AUTH_FAILED). stdout stays empty (REQ-F-013). No error JSON is introduced, because the story requires the error to remain on stderr.
+- **Flag parsing risk (check order fixed by DR-S12-001):** `parseArgs` treats the token after any `--flag` as its value. `stories show SCRUM-12 --json` works (flag last, becomes `true`), but `stories show --json SCRUM-12` would set `flags.json = 'SCRUM-12'` and drop the ID. Decision: do not recover the ID from the flag value, because that adds ambiguity. Treat `flags.json === true` as enabled. If `flags.json` is a string, return the usage error `--json takes no value; put it after the story ID` (exit 2, stdout empty). This check runs first, before the missing-ID check and before `getSource()`, so a bad argv never causes a Jira call and always reports the real cause. (Alternative: change `parseArgs` to know boolean flags; rejected as a wider change touching `workflow` commands.)
+- **Unknown flags** are ignored today; that behavior is not changed.
+
+## S12.4 Technology choices and trade-offs
+
+| Choice | Why | Trade-off |
+|---|---|---|
+| `JSON.stringify(story, null, 2)` (Q8) | built-in, no dependency, readable, valid single document | slightly larger than compact; consumers parse it the same |
+| Output full `Story` (Q7) | no mapping layer, cannot drift from the schema | exposes optional fields too; superset allowed by the story |
+| Keep errors on stderr in text form | story AC4 requires it | scripts must read exit code, not parse error JSON |
+| Reject `--json <value>` with a usage error | avoids silently dropping the story ID | one extra branch and test |
+
+## S12.5 Security considerations
+
+- Story text is external data. Serialization uses `JSON.stringify`, so quotes and newlines in titles or descriptions are escaped and cannot break out of the document.
+- Output flows through `redact()` (REQ-N-006); no credentials are in `Story` today, and redaction is the backstop.
+- No new input surface beyond one boolean flag; the ID is still validated by the source (REQ-N-002).
+
+## S12.6 Requirement coverage
+
+| Requirement | Component |
+|---|---|
+| REQ-F-010 | `cli.ts` `stories show` flag handling and `USAGE` |
+| REQ-F-011 | JSON branch: one `say(JSON.stringify(story, null, 2))` |
+| REQ-F-012 | `formatStory` path unchanged when the flag is absent |
+| REQ-F-013 | early return through `unwrap`/`fail`, shared by both modes |
+| REQ-F-014 | full normalized `Story` is a superset of the six fields |
+| REQ-N-006 | `say()` applies `redact()` |
+| REQ-N-007 | new `tests/unit/cli.test.ts` (see S12.6a) |
+
+### S12.6a Test plan and harness
+
+No existing test calls `runCli`, so the plan adds a harness: a temp `cwd` containing `demo/jira/stories.json` with a known story, a minimal `env` (`STORY_SOURCE=demo` only, never `process.env`), a stub `confirm`, and `out`/`err` arrays that capture calls. `say()` and `deps.out` each produce one entry, which may contain embedded newlines.
+
+| Case | Asserts | Requirement |
+|---|---|---|
+| `show DEMO-101 --json` | exit 0; `out.length === 1`; `JSON.parse(out[0])` succeeds; has `id, title, description, acceptanceCriteria, source, metadata`; `err` empty | REQ-F-010, 011, 014 |
+| `show DEMO-101` (no flag) | exit 0; `out` deep-equals a literal golden array captured from the code before the change | REQ-F-012 |
+| `show DEMO-999 --json` | exit 1; `out` empty; `err` has the existing `Error [NOT_FOUND]` text | REQ-F-013 |
+| invalid ID with `--json` | exit 1; `out` empty; `err` has `INVALID_ID` | REQ-F-013 |
+| config failure with `--json` (`STORY_SOURCE=jira`, no credentials) | exit 3; `out` empty; `err` has `CONFIG` | REQ-F-013 |
+| `show --json DEMO-101`, `show DEMO-101 --json x`, `show --json` | exit 2; `out` empty; usage text on `err`; no source access | REQ-F-010 |
+| `GITHUB_TOKEN` env value containing a double quote, and one starting with `n`, present in a story field | `JSON.parse` succeeds; secret absent from `out[0]` | REQ-N-006, REQ-F-011 |
+
+## S12.7 Assumptions needing approval
+
+1. No new dependencies.
+2. `--json` followed by a value is a usage error rather than being reinterpreted.
+3. Error output stays text on stderr even with `--json`.

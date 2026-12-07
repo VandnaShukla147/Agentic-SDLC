@@ -61,3 +61,49 @@ Live Jira calls, Confluence ingestion, Word-document ingestion, writing stories 
 | Q4 | Should one story be processed at a time? | Yes, the pipeline runs on one selected story (DEMO-101 for the demo). |
 | Q5 | Scope of the end-to-end demo: does the app implement all of DEMO-101..105, or only DEMO-101 end to end through the SDLC? | The SDLC pipeline processes DEMO-101; the documentation sync engine (103/104/105 behavior) is implemented minimally to satisfy brief section 10.3–10.5 and the demo steps 17–20. **This needs your decision.** |
 | Q6 | Story ID format. | `^[A-Z][A-Z0-9]*-[A-Z0-9-]*\d+$`-style (e.g. `DEMO-101`, `DEMO-EPIC-001`); anything else is invalid input. |
+
+---
+
+# Addendum — SCRUM-12 "Add --json output to the stories show command"
+
+**Status:** DRAFT, awaiting human approval of gate `requirements`
+**Source story:** SCRUM-12 (source: `jira`, epic SCRUM-5, priority Medium). Created for the end-to-end pipeline test; handoff `.sdlc/inputs/SCRUM-12.md`.
+**Story:** As a developer integrating the CLI into scripts, I want `stories show <ID> --json` to print the normalized story as JSON so that other tools can consume it without parsing human-readable text.
+
+## S12.1 Functional requirements
+
+| ID | Requirement | Traces to (story AC) |
+|---|---|---|
+| REQ-F-010 | `stories show <ID>` shall accept an optional `--json` flag. | SCRUM-12 AC1 |
+| REQ-F-011 | With `--json`, the command shall write the normalized story to stdout as exactly one valid JSON document and nothing else on stdout. | SCRUM-12 AC2 |
+| REQ-F-012 | Without `--json`, the human-readable output shall be byte-for-byte unchanged. | SCRUM-12 AC3 |
+| REQ-F-013 | With `--json`, any error (Not Found, invalid ID, configuration or source failure) shall be written to stderr in the existing format and the process shall exit with the same non-zero code as without `--json`; stdout shall stay empty. | SCRUM-12 AC4 |
+| REQ-F-014 | The JSON document shall contain at least `id`, `title`, `description`, `acceptanceCriteria`, `source` and `metadata`. | SCRUM-12 AC5 |
+
+## S12.2 Non-functional requirements
+
+| ID | Requirement | Basis |
+|---|---|---|
+| REQ-N-006 | The JSON output shall pass through the existing secret redaction so credentials can never appear in it. | Existing REQ-N-001 |
+| REQ-N-007 | The change shall be covered by automated tests for the happy path, the unchanged default output, and the error path with `--json`. | Existing REQ-N-005 |
+
+## S12.3 Acceptance criteria (verbatim from SCRUM-12)
+
+1. stories show accepts an optional --json flag.
+2. With --json the command prints the normalized story as a single valid JSON document and nothing else on stdout.
+3. Without --json the existing human-readable output is unchanged.
+4. A Not Found or other error with --json still prints the error to stderr and exits with the same non-zero exit code as today.
+5. The JSON output includes id, title, description, acceptanceCriteria, source and metadata.
+
+## S12.4 Constraints, dependencies, out of scope
+
+- Same stack as above (TypeScript, Node 22, Vitest, no new dependencies). No story dependencies.
+- Out of scope: `--json` for `stories list`, other commands, or any other output format; changing the story schema.
+
+## S12.5 Ambiguities (proposed defaults — confirm by approving this gate)
+
+| ID | Ambiguity | Proposed default |
+|---|---|---|
+| Q7 | "includes ..." lists six fields; are the other normalized fields (`type`, `priority`, `status`, `epicId`, `dependencies`) allowed? | Yes: print the full normalized `Story` object, which is a superset of the six required fields. |
+| Q8 | Pretty-printed or compact JSON? | Pretty-printed with 2-space indent (still one valid JSON document). |
+| Q9 | Behavior of `--json` on `stories list`? | Not in scope; unchanged. |

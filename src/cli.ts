@@ -23,7 +23,7 @@ export interface CliDeps {
 
 const USAGE = `Usage: sdlc <command>
 
-  stories list | show <ID>
+  stories list | show <ID> [--json]
   workflow start <ID> | status | verify
   workflow complete <stage> --evidence <path>
   workflow approve <gate> | reject <gate> --reason <text>   (human, interactive terminal only)
@@ -134,12 +134,18 @@ export async function runCli(args: string[], deps: CliDeps): Promise<number> {
     }
 
     case 'stories show': {
+      if (typeof parsed.flags.json === 'string') return usage('--json takes no value; put it after the story ID.');
       const id = parsed.positional[0];
       if (!id) return usage('stories show requires a story ID.');
       const source = unwrap(getSource());
       if (typeof source === 'number') return source;
       const story = unwrap(await source.get(id));
       if (typeof story === 'number') return story;
+      if (parsed.flags.json === true) {
+        const redactValue = (_key: string, value: unknown) => (typeof value === 'string' ? redact(value, deps.env) : value);
+        deps.out(JSON.stringify(story, redactValue, 2));
+        return 0;
+      }
       formatStory(story).forEach((l) => say(l));
       return 0;
     }

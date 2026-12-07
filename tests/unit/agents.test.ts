@@ -66,5 +66,6 @@ describe('agent registry vs .github/agents', () => {
     expect(text).toMatch(/AI-Assisted-By:/);
     expect(text).toMatch(/gh pr create --base main/);
     expect(text).toMatch(/gh pr comment/);
+    expect(text).toMatch(/the `pr` gate is approved, and the `pull-request` stage is complete/);
   });
 });
